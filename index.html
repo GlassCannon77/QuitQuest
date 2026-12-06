@@ -1,105 +1,177 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>QuitQuest</title>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuitQuest</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header>
-  <svg viewBox="0 0 1920 170" preserveAspectRatio="none"><path d="M-40 170Q60 90 140 0M200 170Q380 60 470 0M480 170Q610 70 670 0M700 170Q880 60 950 0M950 170Q1080 70 1160 0M1180 170Q1330 60 1400 0M1440 170Q1640 60 1720 0M1730 170Q1850 70 1920 0" fill="none" stroke="#fff" stroke-width="4"/></svg>
-  <h1>QUITQUEST</h1>
-</header>
+  <header>
+    <svg viewBox="0 0 1920 170" preserveAspectRatio="none">
+      <path d="M-40 170Q60 90 140 0M200 170Q380 60 470 0M480 170Q610 70 670 0M700 170Q880 60 950 0M950 170Q1080 70 1160 0M1180 170Q1330 60 1400 0M1440 170Q1640 60 1720 0M1730 170Q1850 70 1920 0"
+            fill="none" stroke="#fff" stroke-width="4" />
+    </svg>
+    <h1>QUITQUEST</h1>
+  </header>
 
-<!-- Section 1 on every page: navigation buttons -->
-<nav class="top">
-  <button data-page="home">HOME</button>
-  <button data-page="milestones">MILESTONES</button>
-  <button data-page="cravings">CRAVINGS</button>
-  <button data-page="store">STORE</button>
-  <h2 id="title"></h2>
-</nav>
+  <nav class="top">
+    <button data-page="home">HOME</button>
+    <button data-page="milestones">MILESTONES</button>
+    <button data-page="cravings">CRAVINGS</button>
+    <button data-page="store">STORE</button>
+    <h2 id="title"></h2>
+  </nav>
 
-<main>
-  <!-- HOME: quests, Quit Coins, timer -->
-  <section class="page" id="home">
-    <div class="home">
-      <div><ul id="quests" style="padding:0"></ul><button id="addQuest" onclick="addDaily()">+ ADD A NEW QUEST</button></div>
-      <div>
-        <div class="coins">
-          <div style="display:flex;justify-content:space-between"><span class="px gold" id="coinCount" style="font-size:26px">0</span><span class="badge" style="width:48px;height:48px"></span></div>
-          <p class="px" style="font-size:9px">QUIT COINS</p>
-          <ul id="feed"></ul>
+  <main>
+
+    <!-- Home -->
+    <section class="page" id="home">
+      <div class="home">
+
+        <div>
+          <ul id="quests"></ul>
+          <button id="addQuest" onclick="addDaily()">+ ADD A NEW QUEST</button>
         </div>
-        <div class="timer">
-          <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88"/><circle id="ring" cx="100" cy="100" r="88"/></svg>
-          <button id="timerCenter" onclick="S.start ? openModal('resetModal') : startTimer()">
-            <span style="font-size:9px">VAPE-FREE</span><span id="days">0d</span><span id="clock">00:00:00</span><span id="next"></span>
-          </button>
+
+        <div>
+          <div class="coins">
+            <div class="coins-top">
+              <span class="px gold" id="coinCount">0</span>
+              <span class="badge"></span>
+            </div>
+            <p class="px coins-label">QUIT COINS</p>
+            <ul id="feed"></ul>
+          </div>
+
+          <div class="timer">
+            <svg viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="88" />
+              <circle id="ring" cx="100" cy="100" r="88" />
+            </svg>
+            <button id="timerCenter" onclick="timerClicked()">
+              <span class="timer-label">VAPE-FREE</span>
+              <span id="days">0d</span>
+              <span id="clock">00:00:00</span>
+              <span id="next"></span>
+            </button>
+          </div>
+
+          <button id="startBtn" onclick="startTimer()">▶ START</button>
         </div>
-        <button id="startBtn" onclick="startTimer()">▶ START</button>
+
       </div>
+    </section>
+
+    <!-- Milestones -->
+    <section class="page" id="milestones">
+      <div class="grid" id="milestoneGrid"></div>
+    </section>
+
+    <!-- Cravings -->
+    <section class="page" id="cravings">
+      <div class="grid cravings">
+        <div class="card green">
+          <h2>BREATH</h2>
+          <span>🫁</span>
+          <button onclick="startBreath()">START</button>
+        </div>
+        <div class="card green">
+          <h2>GAMING</h2>
+          <span>🎮</span>
+          <button onclick="startPuzzle()">START</button>
+        </div>
+        <div class="card green">
+          <h2>MOVE</h2>
+          <span>🏋️</span>
+          <button onclick="startMove()">START</button>
+        </div>
+        <div class="card green">
+          <h2>GROUNDING</h2>
+          <span>👁️</span>
+          <button onclick="startGrounding()">START</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Store -->
+    <section class="page" id="store">
+      <p>Spend Quit Coins on upgrades. Timer skins recolor your timer.</p>
+      <div class="grid" id="storeGrid"></div>
+    </section>
+
+  </main>
+
+
+  <!-- Pop-ups -->
+  <div class="modal" id="resetModal">
+    <div class="box">
+      <h2>RESET TIMER?</h2>
+      <p>This sets your timer to 0 and clears milestone progress. Slipping up is part of quitting for many people. Press START when you're ready again.</p>
+      <button class="danger" onclick="resetTimer()">RESET</button>
+      <button onclick="closeModal('resetModal')">CANCEL</button>
     </div>
-  </section>
-
-  <section class="page" id="milestones"><div class="grid" id="milestoneGrid"></div></section>
-
-  <section class="page" id="cravings">
-    <div class="grid cravings">
-      <div class="card green"><h2>BREATH</h2><span>🫁</span><button onclick="startBreath()">START</button></div>
-      <div class="card green"><h2>GAMING</h2><span>🎮</span><button onclick="startPuzzle()">START</button></div>
-      <div class="card green"><h2>MOVE</h2><span>🏋️</span><button onclick="startMove()">START</button></div>
-      <div class="card green"><h2>GROUNDING</h2><span>👁️</span><button onclick="startGrounding()">START</button></div>
-    </div>
-  </section>
-
-  <section class="page" id="store"><p>Spend Quit Coins on upgrades. Timer skins recolor your timer.</p><div class="grid" id="storeGrid"></div></section>
-</main>
-
-<!-- Pop-ups -->
-<div class="modal" id="resetModal"><div class="box">
-  <h2>RESET TIMER?</h2>
-  <p>This sets your timer to 0 and clears milestone progress. Slipping up is part of quitting for many people. Press START when you're ready again.</p>
-  <button style="background:var(--red)" onclick="resetTimer()">RESET</button> <button onclick="closeModal('resetModal')">CANCEL</button>
-</div></div>
-
-<div class="modal" id="breathModal"><div class="box">
-  <button class="close" onclick="closeModal('breathModal')">✕</button><h2>BREATHE</h2>
-  <div id="circle"></div><p class="px" id="breathText"></p><p class="px gold" id="breathCount" style="font-size:32px"></p>
-  <p>Cycles completed: <span id="cycles">0</span></p>
-</div></div>
-
-<div class="modal" id="puzzleModal"><div class="box">
-  <button class="close" onclick="closeModal('puzzleModal')">✕</button><h2>PUZZLE</h2>
-  <p>Tap two tiles to swap them. Rebuild the picture!</p><div id="puzzle"></div><p class="px gold" id="puzzleMsg"></p>
-</div></div>
-
-<div class="modal" id="moveModal"><div class="box">
-  <button class="close" onclick="closeModal('moveModal')">✕</button><h2>TAKE A WALK</h2>
-  <p>A short walk can help a craving pass. Check the weather and air quality, stay on sidewalks in well-lit areas, bring water, and keep your eyes off your phone when crossing streets.</p>
-  <p>Distance walked: <b id="km">0.00 km</b></p><p id="gpsStatus">Earn 10 Quit Coins for every 0.2 km.</p>
-  <button id="gpsBtn" onclick="startGPS()">START GPS</button> <button style="background:none" onclick="addKm(0.2)">DEMO: +0.2 KM</button>
-</div></div>
-
-<div class="modal" id="groundModal"><div class="box">
-  <button class="close" onclick="closeModal('groundModal')">✕</button><h2>GROUNDING</h2>
-  <p id="groundStep" style="font-size:22px;font-weight:bold"></p><div id="dots"></div><p>Tap a dot each time you name one.</p>
-</div></div>
-
-<div id="toast"></div>
-
-<!-- Demo tools for presenting: skip time forward -->
-<div id="demo">
-  <div class="hide" id="demoPanel">
-    <button onclick="skip(1)">+1 HOUR</button><button onclick="skip(8)">+8 HOURS</button><button onclick="skip(24)">+1 DAY</button>
-    <button style="background:var(--red)" onclick="localStorage.removeItem(KEY); location.reload()">WIPE ALL DATA</button>
   </div>
-  <button style="background:#333" onclick="$('demoPanel').classList.toggle('hide')">DEMO</button>
-</div>
 
-<script src="script.js"></script>
+  <div class="modal" id="breathModal">
+    <div class="box">
+      <button class="close" onclick="closeModal('breathModal')">✕</button>
+      <h2>BREATHE</h2>
+      <div id="circle"></div>
+      <p class="px" id="breathText"></p>
+      <p class="px gold" id="breathCount"></p>
+      <p>Cycles completed: <span id="cycles">0</span></p>
+    </div>
+  </div>
+
+  <div class="modal" id="puzzleModal">
+    <div class="box">
+      <button class="close" onclick="closeModal('puzzleModal')">✕</button>
+      <h2>PUZZLE</h2>
+      <p>Tap two tiles to swap them. Rebuild the picture!</p>
+      <div id="puzzle"></div>
+      <p class="px gold" id="puzzleMsg"></p>
+    </div>
+  </div>
+
+  <div class="modal" id="moveModal">
+    <div class="box">
+      <button class="close" onclick="closeModal('moveModal')">✕</button>
+      <h2>TAKE A WALK</h2>
+      <p>A short walk can help a craving pass. Check the weather and air quality, stay on sidewalks in well-lit areas, bring water, and keep your eyes off your phone when crossing streets.</p>
+      <p>Distance walked: <b id="km">0.00 km</b></p>
+      <p id="gpsStatus">Earn 10 Quit Coins for every 0.2 km.</p>
+      <button id="gpsBtn" onclick="startGPS()">START GPS</button>
+      <button class="plain" onclick="addKm(0.2)">DEMO: +0.2 KM</button>
+    </div>
+  </div>
+
+  <div class="modal" id="groundModal">
+    <div class="box">
+      <button class="close" onclick="closeModal('groundModal')">✕</button>
+      <h2>GROUNDING</h2>
+      <p id="groundStep"></p>
+      <div id="dots"></div>
+      <p>Tap a dot each time you name one.</p>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+
+  <!-- Demo tools for presenting (skip time forward) -->
+  <div id="demo">
+    <div class="hide" id="demoPanel">
+      <button onclick="skip(1)">+1 HOUR</button>
+      <button onclick="skip(8)">+8 HOURS</button>
+      <button onclick="skip(24)">+1 DAY</button>
+      <button class="danger" onclick="wipeData()">WIPE ALL DATA</button>
+    </div>
+    <button id="demoToggle" onclick="toggleDemo()">DEMO</button>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>
