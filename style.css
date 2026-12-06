@@ -1,67 +1,506 @@
-:root { --blue:#1aa3e8; --green:#12820a; --lime:#4fbf40; --red:#e81515; --gold:#f5c84c; --ring:var(--blue); --px:'Press Start 2P',monospace; }
-* { box-sizing:border-box; }
-body { margin:0; min-height:100vh; color:#fff; font-family:Arial,sans-serif; background:#5e5e5e linear-gradient(#000 45%,#5e5e5e 75%) fixed; }
-button { font-family:var(--px); font-size:11px; color:#fff; background:var(--blue); border:3px solid #fff; border-radius:10px; padding:12px 16px; cursor:pointer; }
-button:disabled { opacity:.45; cursor:not-allowed; }
-.px { font-family:var(--px); }
+:root {
+  --blue: #1aa3e8;
+  --green: #12820a;
+  --lime: #4fbf40;
+  --red: #e81515;
+  --gold: #f5c84c;
+  --ring: var(--blue); /* timer color, changed by the JS when you equip a new one */
+  --px: 'Press Start 2P', monospace;
+}
 
-/* Header + navigation */
-header { position:relative; height:120px; background:var(--blue); border-bottom:4px solid #fff; overflow:hidden; }
-header svg { position:absolute; inset:0; width:100%; height:100%; }
-header h1 { position:relative; margin:0; padding:42px 30px; font:26px var(--px); text-shadow:3px 3px #000; }
-.top { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:26px 30px 10px; }
-.top button { width:150px; height:64px; font-size:10px; }
-.top button.on { background:#fff; color:var(--blue); }
-#title { margin:0 auto; font:clamp(22px,4vw,54px) var(--px); }
-main { padding:20px 30px 60px; }
-.page { display:none; } .page.on { display:block; }
+* {
+  box-sizing: border-box;
+}
 
-/* Home: quests, coins, timer */
-.home { display:grid; grid-template-columns:1fr 380px; gap:40px; }
-.quest { display:flex; align-items:center; gap:18px; margin-bottom:18px; padding:22px 26px; background:var(--green); border:3px solid #fff; border-radius:20px; }
-.quest div { flex:1; } .quest h3 { margin:0 0 10px; font-size:20px; }
-.tag { font:9px var(--px); padding:6px 8px; margin-right:6px; border-radius:6px; background:#0005; }
-.tag.req { background:var(--gold); color:#000; } .tag.qc { background:var(--blue); }
-.done-btn { width:140px; height:64px; background:#0b5e06; border-color:#000; }
-.x { width:50px; height:50px; background:var(--red); border-color:#000; font:18px Arial; }
-#addQuest { width:100%; height:74px; background:var(--lime); font-size:13px; }
-.coins { padding:16px; background:#000; border:3px solid #fff; border-radius:24px; }
-.coins li { display:flex; justify-content:space-between; margin-bottom:10px; padding:14px; background:var(--green); border-radius:8px; list-style:none; }
-.coins li.minus { background:#7a1d1d; } .coins ul { padding:0; margin:0; }
-.badge { display:inline-block; width:110px; height:110px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 65,24 90,27 80,50 90,73 65,76 50,96 35,76 10,73 20,50 10,27 35,24' fill='%23f5c84c' stroke='%23000' stroke-width='3'/%3E%3Ccircle cx='50' cy='50' r='24' fill='%231aa3e8' stroke='%23000' stroke-width='3'/%3E%3Ccircle cx='50' cy='50' r='13' fill='%239b10e6' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat; }
-.timer { position:relative; width:340px; height:340px; margin:36px auto 0; border-radius:50%; background:var(--ring); }
-.timer svg { position:absolute; inset:0; transform:rotate(-90deg); }
-.timer circle { fill:none; stroke-width:16; stroke:#fff4; }
-#ring { stroke:#fff; stroke-linecap:round; stroke-dasharray:553; transition:stroke-dashoffset .6s; }
-#timerCenter { position:absolute; inset:52px; border-radius:50%; border-color:#000; background:var(--ring); display:flex; flex-direction:column; justify-content:center; gap:8px; }
-#days { font-size:26px; } #next { font-size:7px; line-height:1.6; }
-#startBtn { display:block; width:240px; height:66px; margin:22px auto 0; background:var(--lime); font-size:18px; animation:pulse 1.4s infinite; }
-@keyframes pulse { 50% { transform:scale(1.06); } }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  background-color: #5e5e5e;
+  background-image: linear-gradient(#000 45%, #5e5e5e 75%);
+  background-attachment: fixed;
+}
 
-/* Card grids: milestones, cravings, store */
-.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:30px; }
-.card { display:flex; flex-direction:column; align-items:center; gap:10px; padding:20px; min-height:280px; text-align:center; background:#4a4a4a; border:3px solid #fff; border-radius:28px; }
-.card > :last-child { margin-top:auto; }
-.green { background:linear-gradient(#148a0c,#2f5a2b); } .claimed { background:linear-gradient(#0d5d88,#233c4d); }
-.locked .badge { filter:grayscale(.7) brightness(.7); }
-.gold { color:var(--gold); }
-.cravings { grid-template-columns:repeat(2,1fr); }
-.cravings .card { flex-direction:row; flex-wrap:wrap; justify-content:space-between; }
-.cravings h2 { width:100%; margin:0; text-align:right; font:clamp(18px,2.4vw,32px) var(--px); text-shadow:3px 3px #000; }
-.cravings span { font-size:80px; } .cravings button { width:220px; height:58px; font-size:18px; }
+button {
+  font-family: var(--px);
+  font-size: 11px;
+  color: #fff;
+  background: var(--blue);
+  border: 3px solid #fff;
+  border-radius: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
 
-/* Pop-ups */
-.modal { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:#000c; }
-.modal.open { display:flex; }
-.box { position:relative; width:min(520px,95%); max-height:92vh; overflow:auto; padding:30px; text-align:center; background:#111; border:4px solid var(--blue); border-radius:24px; }
-.box h2 { font:18px var(--px); } .close { position:absolute; top:12px; right:12px; padding:6px 12px; background:var(--red); }
-#circle { width:80px; height:80px; margin:80px auto; border-radius:50%; background:var(--blue); border:4px solid #fff; transition-property:width,height,margin; }
-#puzzle { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; width:300px; height:300px; margin:auto; }
-#puzzle div { background-size:300% 300%; border:2px solid #000; cursor:pointer; } #puzzle .sel { outline:4px solid var(--gold); }
-.dot { width:48px; height:48px; margin:6px; border-radius:50%; background:none; } .dot.on { background:var(--lime); }
-#toast { position:fixed; left:50%; bottom:30px; z-index:60; transform:translate(-50%,150px); padding:16px 24px; font:11px var(--px); background:#000; border:3px solid var(--gold); border-radius:12px; transition:transform .3s; }
-#toast.show { transform:translate(-50%,0); }
-#demo { position:fixed; right:16px; bottom:16px; z-index:40; display:flex; flex-direction:column; gap:8px; }
-#demo button { padding:8px; font-size:8px; } #demoPanel { display:flex; flex-direction:column; gap:8px; } #demoPanel.hide { display:none; }
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
-@media (max-width:1000px) { .home, .cravings { grid-template-columns:1fr; } .top button { width:calc(50% - 7px); } .quest { flex-wrap:wrap; } }
+.px {
+  font-family: var(--px);
+}
+
+
+header {
+  position: relative;
+  height: 120px;
+  background: var(--blue);
+  border-bottom: 4px solid #fff;
+  overflow: hidden;
+}
+
+header svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+header h1 {
+  position: relative;
+  margin: 0;
+  padding: 42px 30px;
+  font-family: var(--px);
+  font-size: 26px;
+  text-shadow: 3px 3px #000;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 26px 30px 10px;
+}
+
+.top button {
+  width: 150px;
+  height: 64px;
+  font-size: 10px;
+}
+
+.top button.on {
+  background: #fff;
+  color: var(--blue);
+}
+
+#title {
+  margin: 0 auto;
+  font-family: var(--px);
+  font-size: clamp(22px, 4vw, 54px); /* grows with the screen but stays between 22px and 54px */
+}
+
+main {
+  padding: 20px 30px 60px;
+}
+
+/* Pages are hidden unless the JS gives them the "on" class */
+.page {
+  display: none;
+}
+
+.page.on {
+  display: block;
+}
+
+
+.home {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 40px;
+}
+
+.quest {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 18px;
+  padding: 22px 26px;
+  background: var(--green);
+  border: 3px solid #fff;
+  border-radius: 20px;
+}
+
+.quest div {
+  flex: 1;
+}
+
+.quest h3 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.tag {
+  font-family: var(--px);
+  font-size: 9px;
+  padding: 6px 8px;
+  margin-right: 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.33);
+}
+
+.tag.req {
+  background: var(--gold);
+  color: #000;
+}
+
+.tag.qc {
+  background: var(--blue);
+}
+
+.done-btn {
+  width: 140px;
+  height: 64px;
+  background: #0b5e06;
+  border-color: #000;
+}
+
+.x {
+  width: 50px;
+  height: 50px;
+  background: var(--red);
+  border-color: #000;
+  font-family: Arial, sans-serif;
+  font-size: 18px;
+}
+
+#addQuest {
+  width: 100%;
+  height: 74px;
+  background: var(--lime);
+  font-size: 13px;
+}
+
+.coins {
+  padding: 16px;
+  background: #000;
+  border: 3px solid #fff;
+  border-radius: 24px;
+}
+
+.coins ul {
+  padding: 0;
+  margin: 0;
+}
+
+.coins li {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 14px;
+  background: var(--green);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.coins li.minus {
+  background: #7a1d1d;
+}
+
+/* Gold star badge, drawn as an SVG right inside the CSS */
+.badge {
+  display: inline-block;
+  width: 110px;
+  height: 110px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 65,24 90,27 80,50 90,73 65,76 50,96 35,76 10,73 20,50 10,27 35,24' fill='%23f5c84c' stroke='%23000' stroke-width='3'/%3E%3Ccircle cx='50' cy='50' r='24' fill='%231aa3e8' stroke='%23000' stroke-width='3'/%3E%3Ccircle cx='50' cy='50' r='13' fill='%239b10e6' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+
+
+.timer {
+  position: relative;
+  width: 340px;
+  height: 340px;
+  margin: 36px auto 0;
+  border-radius: 50%;
+  background: var(--ring);
+}
+
+/* Rotated so the progress ring starts filling from the top */
+.timer svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.timer circle {
+  fill: none;
+  stroke-width: 16;
+  stroke: rgba(255, 255, 255, 0.27);
+}
+
+/* 553 is the length of the ring's outline. It has to match RING_LENGTH in the JS. */
+#ring {
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-dasharray: 553;
+  transition: stroke-dashoffset 0.6s;
+}
+
+#timerCenter {
+  position: absolute;
+  top: 52px;
+  right: 52px;
+  bottom: 52px;
+  left: 52px;
+  border-radius: 50%;
+  background: var(--ring);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+#days {
+  font-size: 26px;
+}
+
+#next {
+  font-size: 7px;
+  line-height: 1.6;
+}
+
+#startBtn {
+  display: block;
+  width: 240px;
+  height: 66px;
+  margin: 22px auto 0;
+  background: var(--lime);
+  font-size: 18px;
+  animation: pulse 1.4s infinite;
+}
+
+/* Makes the start button grow a little and shrink back, over and over */
+@keyframes pulse {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+
+/* Fits as many 220px+ cards in a row as the screen allows */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 30px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px;
+  min-height: 280px;
+  text-align: center;
+  background: #4a4a4a;
+  border: 3px solid #fff;
+  border-radius: 28px;
+}
+
+/* Pushes the last thing in a card (usually the button) down to the bottom */
+.card > :last-child {
+  margin-top: auto;
+}
+
+.green {
+  background: linear-gradient(#148a0c, #2f5a2b);
+}
+
+.claimed {
+  background: linear-gradient(#0d5d88, #233c4d);
+}
+
+.locked .badge {
+  filter: grayscale(0.7) brightness(0.7);
+}
+
+.gold {
+  color: var(--gold);
+}
+
+.cravings {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.cravings .card {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.cravings h2 {
+  width: 100%;
+  margin: 0;
+  text-align: right;
+  font-family: var(--px);
+  font-size: clamp(18px, 2.4vw, 32px);
+  text-shadow: 3px 3px #000;
+}
+
+.cravings span {
+  font-size: 80px;
+}
+
+.cravings button {
+  width: 220px;
+  height: 58px;
+  font-size: 18px;
+}
+
+
+/* Pop-ups cover the whole screen and stay hidden until the JS adds "open" */
+.modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.modal.open {
+  display: flex;
+}
+
+.box {
+  position: relative;
+  width: min(520px, 95%);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 30px;
+  text-align: center;
+  background: #111;
+  border: 4px solid var(--blue);
+  border-radius: 24px;
+}
+
+.box h2 {
+  font-family: var(--px);
+  font-size: 18px;
+}
+
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 6px 12px;
+  background: var(--red);
+}
+
+/* Breathing circle. The JS changes its size and how long the animation takes. */
+#circle {
+  width: 80px;
+  height: 80px;
+  margin: 80px auto;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 4px solid #fff;
+  transition-property: width, height, margin;
+}
+
+#puzzle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: 300px;
+  height: 300px;
+  margin: auto;
+}
+
+/* Each tile shows the picture at 3x size, so it only shows one ninth of it */
+#puzzle div {
+  background-size: 300% 300%;
+  border: 2px solid #000;
+  cursor: pointer;
+}
+
+#puzzle .sel {
+  outline: 4px solid var(--gold);
+}
+
+.dot {
+  width: 48px;
+  height: 48px;
+  margin: 6px;
+  border-radius: 50%;
+  background: none;
+}
+
+.dot.on {
+  background: var(--lime);
+}
+
+/* Hides the toast below the screen, then slides it up when "show" is added */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  z-index: 60;
+  transform: translate(-50%, 150px);
+  padding: 16px 24px;
+  font-family: var(--px);
+  font-size: 11px;
+  background: #000;
+  border: 3px solid var(--gold);
+  border-radius: 12px;
+  transition: transform 0.3s;
+}
+
+#toast.show {
+  transform: translate(-50%, 0);
+}
+
+#demo {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#demo button {
+  padding: 8px;
+  font-size: 8px;
+}
+
+#demoPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#demoPanel.hide {
+  display: none;
+}
+
+
+/* Smaller screens: stack everything in one column */
+@media (max-width: 1000px) {
+  .home,
+  .cravings {
+    grid-template-columns: 1fr;
+  }
+
+  .top button {
+    width: calc(50% - 7px);
+  }
+
+  .quest {
+    flex-wrap: wrap;
+  }
+}
