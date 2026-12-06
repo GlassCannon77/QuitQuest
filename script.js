@@ -1,310 +1,768 @@
-/* ===== SAVED DATA (kept in localStorage so it survives a refresh) ===== */
-const $ = id => document.getElementById(id);
-const KEY = 'quitquest', HOUR = 3600000;
-const fresh = () => ({ start: null, coins: 0, feed: [], quests: [], done: [], day: '', claimed: [], slots: 3,
-  owned: ['blue'], skin: 'blue', stats: { breath: 0, gaming: 0, move: 0, grounding: 0, milestones: 0 } });
-let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-const hours = () => S.start ? (Date.now() - S.start) / HOUR : 0;
+const SAVE_KEY = 'quitquest';
+const ONE_HOUR = 60 * 60 * 1000;
 
-function toast(msg) {
-  $('toast').textContent = msg;
-  $('toast').classList.add('show');
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => $('toast').classList.remove('show'), 2500);
+// Gets an element from the page by its id
+function el(id) {
+  return document.getElementById(id);
 }
 
+// Starting data for a brand new player
+function newGame() {
+  return {
+    start: null,
+    coins: 0,
+    feed: [],
+    quests: [],
+    done: [],
+    day: '',
+    claimed: [],
+    slots: 3,
+    owned: ['blue'],
+    skin: 'blue',
+    stats: { breath: 0, gaming: 0, move: 0, grounding: 0, milestones: 0 }
+  };
+}
+
+// Loads the saved game, or starts a new one if nothing is saved
+function loadGame() {
+  const game = newGame();
+  const saved = localStorage.getItem(SAVE_KEY);
+  if (saved) {
+    Object.assign(game, JSON.parse(saved));
+  }
+  return game;
+}
+
+let game = loadGame();
+
+function saveGame() {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+}
+
+// How many hours since the timer started
+function hoursFree() {
+  if (!game.start) return 0;
+  return (Date.now() - game.start) / ONE_HOUR;
+}
+
+
+let toastTimer;
+
+// Shows a short message at the bottom of the screen for 2.5 seconds
+function toast(message) {
+  el('toast').textContent = message;
+  el('toast').classList.add('show');
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () {
+    el('toast').classList.remove('show');
+  }, 2500);
+}
+
+
+// Adds or removes coins and logs it in the feed (keeps the 3 newest)
 function changeCoins(amount, reason) {
-  S.coins += amount;
-  S.feed = [{ reason, amount }, ...S.feed].slice(0, 3); // keep the 3 newest
-  if (amount > 0) toast('+' + amount + ' QUIT COINS');
+  game.coins += amount;
+
+  game.feed.unshift({ reason: reason, amount: amount });
+  game.feed = game.feed.slice(0, 3);
+
+  if (amount > 0) {
+    toast('+' + amount + ' QUIT COINS');
+  }
   render();
 }
 
-function did(activity) { S.stats[activity]++; render(); } // counts helper use for quests
-
-/* ===== NAVIGATION ===== */
-function showPage(name) {
-  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === name));
-  document.querySelectorAll('.top button').forEach(b => b.classList.toggle('on', b.dataset.page === name));
-  $('title').textContent = name === 'home' ? '' : name.toUpperCase();
+// Counts each time a cravings helper is used (quests check these numbers)
+function did(activity) {
+  game.stats[activity]++;
+  render();
 }
-document.querySelectorAll('.top button').forEach(b => b.onclick = () => showPage(b.dataset.page));
 
-/* ===== QUESTS =====
-   Required quests (req): fixed, can't be cleared, unlock at "at" hours, bigger rewards.
-   Daily quests: random, can be cleared. "stat" = in-app quest (tracked); no stat = honor system. */
+
+// Switches to a page and highlights its tab
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(function (page) {
+    page.classList.toggle('on', page.id === name);
+  });
+
+  document.querySelectorAll('.top button').forEach(function (button) {
+    button.classList.toggle('on', button.dataset.page === name);
+  });
+
+  if (name === 'home') {
+    el('title').textContent = '';
+  } else {
+    el('title').textContent = name.toUpperCase();
+  }
+}
+
+document.querySelectorAll('.top button').forEach(function (button) {
+  button.onclick = function () {
+    showPage(button.dataset.page);
+  };
+});
+
+
 const HELPERS = ['breath', 'gaming', 'move', 'grounding'];
+
 const QUESTS = [
-  { id: 'r1', req: true, at: 0,  reward: 150, title: 'Try the Breathing helper',    check: () => S.stats.breath > 0 },
-  { id: 'r2', req: true, at: 0,  reward: 250, title: 'Stay vape-free for 24 hours', check: () => hours() >= 24 },
-  { id: 'r3', req: true, at: 8,  reward: 200, title: 'Claim your first milestone',  check: () => S.stats.milestones > 0 },
-  { id: 'r4', req: true, at: 24, reward: 300, title: 'Try every cravings helper',   check: () => HELPERS.every(h => S.stats[h]) },
+  { id: 'r1', required: true, at: 0, reward: 150, title: 'Try the Breathing helper',
+    check: function () { return game.stats.breath > 0; } },
+  { id: 'r2', required: true, at: 0, reward: 250, title: 'Stay vape-free for 24 hours',
+    check: function () { return hoursFree() >= 24; } },
+  { id: 'r3', required: true, at: 8, reward: 200, title: 'Claim your first milestone',
+    check: function () { return game.stats.milestones > 0; } },
+  { id: 'r4', required: true, at: 24, reward: 300, title: 'Try every cravings helper',
+    check: function () { return HELPERS.every(function (h) { return game.stats[h] > 0; }); } },
+
   { id: 'd1', reward: 40, stat: 'breath',    title: 'Do a breathing exercise' },
   { id: 'd2', reward: 40, stat: 'gaming',    title: 'Solve a puzzle' },
   { id: 'd3', reward: 40, stat: 'grounding', title: 'Finish a grounding exercise' },
   { id: 'd4', reward: 30, stat: 'move',      title: 'Open the Move helper' },
+
   { id: 'd5', reward: 50, title: 'Take a 10-minute walk' },
   { id: 'd6', reward: 25, title: 'Drink a full glass of water' },
   { id: 'd7', reward: 35, title: 'Text a friend who supports your quit' },
   { id: 'd8', reward: 35, title: 'Write down 3 reasons you are quitting' }
 ];
-const info = q => QUESTS.find(t => t.id === q.id);
 
-function isReady(q) {
-  const t = info(q);
-  if (t.check) return t.check();
-  if (t.stat) return S.stats[t.stat] > q.base; // helper used since the quest was given
-  return true;                                // honor system
+// Finds the full quest details for a quest on the player's list
+function questInfo(quest) {
+  return QUESTS.find(function (q) { return q.id === quest.id; });
 }
 
+function questIsOnList(id) {
+  return game.quests.some(function (q) { return q.id === id; });
+}
+
+// Checks if a quest can be completed yet. Required quests run their own check,
+// helper quests need the helper used since the quest was given,
+// and honor-system quests are always ready.
+function isReady(quest) {
+  const info = questInfo(quest);
+
+  if (info.check) {
+    return info.check();
+  }
+  if (info.stat) {
+    return game.stats[info.stat] > quest.base;
+  }
+  return true;
+}
+
+// Adds a random daily quest that isn't already on the list
 function addDaily() {
-  const options = QUESTS.filter(t => !t.req && !S.quests.some(q => q.id === t.id));
-  if (S.quests.length >= S.slots || !options.length) return;
-  const t = options[Math.floor(Math.random() * options.length)];
-  S.quests.push({ id: t.id, base: S.stats[t.stat] || 0 });
+  if (game.quests.length >= game.slots) return;
+
+  const options = QUESTS.filter(function (q) {
+    return !q.required && !questIsOnList(q.id);
+  });
+  if (options.length === 0) return;
+
+  const pick = options[Math.floor(Math.random() * options.length)];
+
+  game.quests.push({ id: pick.id, base: game.stats[pick.stat] || 0 });
   render();
 }
 
+// Adds required quests once they unlock, and swaps in new daily quests each new day
 function assignQuests() {
-  QUESTS.filter(t => t.req && hours() >= t.at && !S.done.includes(t.id) && !S.quests.some(q => q.id === t.id))
-    .forEach(t => S.quests.unshift({ id: t.id }));
+  QUESTS.forEach(function (q) {
+    const unlocked = q.required && hoursFree() >= q.at;
+    if (unlocked && !game.done.includes(q.id) && !questIsOnList(q.id)) {
+      game.quests.unshift({ id: q.id });
+    }
+  });
+
   const today = new Date().toDateString();
-  if (S.day !== today) { // new day: swap in fresh daily quests
-    S.day = today;
-    S.quests = S.quests.filter(q => info(q).req);
-    while (S.quests.length < S.slots) addDaily();
+  if (game.day !== today) {
+    game.day = today;
+    game.quests = game.quests.filter(function (q) { return questInfo(q).required; });
+
+    while (game.quests.length < game.slots) {
+      addDaily();
+    }
   }
 }
 
-function completeQuest(i) {
-  const t = info(S.quests[i]);
-  if (!isReady(S.quests[i])) return;
-  if (t.req) S.done.push(t.id);
-  S.quests.splice(i, 1);
-  changeCoins(t.reward, 'Quest: ' + t.title);
+// Pays out a finished quest and removes it from the list
+function completeQuest(index) {
+  const quest = game.quests[index];
+  const info = questInfo(quest);
+
+  if (!isReady(quest)) return;
+
+  if (info.required) {
+    game.done.push(info.id);
+  }
+  game.quests.splice(index, 1);
+  changeCoins(info.reward, 'Quest: ' + info.title);
 }
 
-function clearQuest(i) { S.quests.splice(i, 1); render(); }
+function clearQuest(index) {
+  game.quests.splice(index, 1);
+  render();
+}
 
-/* ===== MILESTONES: rewards go up 50 each, capped at 500 ===== */
-const MILESTONES = [8, 16, 24, 48, 72, 120, 168, 336, 504, 720, 1440, 2160]
-  .map((h, i) => ({ h, reward: Math.min(50 * (i + 1), 500) }));
 
+const MILESTONE_HOURS = [8, 16, 24, 48, 72, 120, 168, 336, 504, 720, 1440, 2160];
+
+const MILESTONES = MILESTONE_HOURS.map(function (h, i) {
+  return { h: h, reward: Math.min(50 * (i + 1), 500) };
+});
+
+// Claims a milestone's coins
 function claim(h, reward) {
-  S.claimed.push(h);
-  S.stats.milestones++;
+  game.claimed.push(h);
+  game.stats.milestones++;
   changeCoins(reward, 'Milestone: ' + h + ' hrs');
 }
 
-/* ===== STORE ===== */
+// Turns hours into something friendly like "2 days"
+function milestoneLabel(h) {
+  if (h < 24) return 'less than a day';
+  if (h === 24) return '1 day';
+  return (h / 24) + ' days';
+}
+
+
 const ITEMS = [
-  { id: 'slot', name: 'Extra Quest Slot', price: 300 },
-  { id: 'blue', name: 'Blue Timer', price: 0, color: '#1aa3e8' },
-  { id: 'gold', name: 'Gold Timer', price: 200, color: '#d4a017' },
+  { id: 'slot',   name: 'Extra Quest Slot', price: 300 },
+  { id: 'blue',   name: 'Blue Timer',   price: 0,   color: '#1aa3e8' },
+  { id: 'gold',   name: 'Gold Timer',   price: 200, color: '#d4a017' },
   { id: 'purple', name: 'Purple Timer', price: 200, color: '#9b10e6' },
-  { id: 'green', name: 'Green Timer', price: 200, color: '#12820a' }
+  { id: 'green',  name: 'Green Timer',  price: 200, color: '#12820a' }
 ];
 
+// Buys a store item. Timer colors get equipped right away.
 function buy(id) {
-  const item = ITEMS.find(i => i.id === id);
-  if (S.coins < item.price) return;
-  S.owned.push(id);
-  if (id === 'slot') S.slots = 4; else S.skin = id;
+  const item = ITEMS.find(function (i) { return i.id === id; });
+  if (game.coins < item.price) return;
+
+  game.owned.push(id);
+
+  if (id === 'slot') {
+    game.slots = 4;
+  } else {
+    game.skin = id;
+  }
   changeCoins(-item.price, 'Bought: ' + item.name);
 }
 
-/* ===== DRAW EVERYTHING (called after any change) ===== */
-function render() {
-  save();
-  document.documentElement.style.setProperty('--ring', ITEMS.find(i => i.id === S.skin).color);
-
-  $('quests').innerHTML = S.quests.map((q, i) => {
-    const t = info(q), ready = isReady(q), inApp = t.req || t.stat;
-    return `<li class="quest"><div><h3>${t.title}</h3>
-      <span class="tag ${t.req ? 'req' : ''}">${t.req ? 'REQUIRED' : 'DAILY'}</span><span class="tag">${inApp ? 'IN-APP' : 'HONOR SYSTEM'}</span><span class="tag qc">+${t.reward} QC</span>
-      ${inApp && !ready ? '<p>🔒 Do this in the app to unlock.</p>' : ''}</div>
-      <button class="done-btn" onclick="completeQuest(${i})" ${ready ? '' : 'disabled'}>COMPLETE</button>
-      <button class="x" onclick="clearQuest(${i})" ${t.req ? 'disabled' : ''}>✕</button></li>`;
-  }).join('');
-  const full = S.quests.length >= S.slots;
-  $('addQuest').disabled = full;
-  $('addQuest').textContent = full ? 'QUEST LIST FULL' : '+ ADD A NEW QUEST';
-
-  $('coinCount').textContent = S.coins;
-  $('feed').innerHTML = S.feed.map(f => `<li class="${f.amount < 0 ? 'minus' : ''}">${f.reason}<b class="px">${f.amount > 0 ? '+' : ''}${f.amount}</b></li>`).join('')
-    || '<li>No coins yet. Finish a quest!</li>';
-
-  $('milestoneGrid').innerHTML = MILESTONES.map(m => {
-    const state = hours() < m.h ? 'locked' : S.claimed.includes(m.h) ? 'claimed' : 'green';
-    return `<div class="card ${state}"><span class="badge"></span><b class="px">${m.h} HRS</b>
-      <span>${m.h < 24 ? 'less than a day' : m.h / 24 + (m.h > 24 ? ' days' : ' day')}</span><span class="px gold">${m.reward} QC</span>
-      ${state === 'green' ? `<button onclick="claim(${m.h}, ${m.reward})">CLAIM</button>` : `<b class="px">${state === 'locked' ? '🔒 LOCKED' : 'CLAIMED'}</b>`}</div>`;
-  }).join('');
-
-  $('storeGrid').innerHTML = ITEMS.map(item => {
-    const owned = S.owned.includes(item.id);
-    const button = !owned ? `<button onclick="buy('${item.id}')" ${S.coins < item.price ? 'disabled' : ''}>BUY</button>`
-      : item.color && S.skin !== item.id ? `<button onclick="S.skin='${item.id}'; render()">EQUIP</button>`
-      : `<button disabled>${item.color ? 'EQUIPPED' : 'OWNED'}</button>`;
-    return `<div class="card">${item.color ? `<span class="badge" style="background:${item.color};border-radius:50%;border:4px solid #fff;width:80px;height:80px"></span>` : '<span class="badge"></span>'}
-      <b class="px">${item.name}</b><span class="px gold">${owned ? '✔ OWNED' : item.price + ' QC'}</span>${button}</div>`;
-  }).join('');
+function equip(id) {
+  game.skin = id;
+  render();
 }
 
-/* ===== TIMER ===== */
-let reached = -1;
+
+// Saves the game and redraws every page. Call this after anything changes.
+function render() {
+  saveGame();
+
+  const skin = ITEMS.find(function (i) { return i.id === game.skin; });
+  document.documentElement.style.setProperty('--ring', skin.color);
+
+  renderQuests();
+  renderCoins();
+  renderMilestones();
+  renderStore();
+}
+
+function renderQuests() {
+  let html = '';
+
+  game.quests.forEach(function (quest, i) {
+    const info = questInfo(quest);
+    const ready = isReady(quest);
+    const inApp = info.required || info.stat;
+
+    html += `
+      <li class="quest">
+        <div>
+          <h3>${info.title}</h3>
+          <span class="tag ${info.required ? 'req' : ''}">${info.required ? 'REQUIRED' : 'DAILY'}</span>
+          <span class="tag">${inApp ? 'IN-APP' : 'HONOR SYSTEM'}</span>
+          <span class="tag qc">+${info.reward} QC</span>
+          ${inApp && !ready ? '<p>🔒 Do this in the app to unlock.</p>' : ''}
+        </div>
+        <button class="done-btn" onclick="completeQuest(${i})" ${ready ? '' : 'disabled'}>COMPLETE</button>
+        <button class="x" onclick="clearQuest(${i})" ${info.required ? 'disabled' : ''}>✕</button>
+      </li>`;
+  });
+
+  el('quests').innerHTML = html;
+
+  const listFull = game.quests.length >= game.slots;
+  el('addQuest').disabled = listFull;
+  el('addQuest').textContent = listFull ? 'QUEST LIST FULL' : '+ ADD A NEW QUEST';
+}
+
+function renderCoins() {
+  el('coinCount').textContent = game.coins;
+
+  if (game.feed.length === 0) {
+    el('feed').innerHTML = '<li>No coins yet. Finish a quest!</li>';
+    return;
+  }
+
+  let html = '';
+  game.feed.forEach(function (entry) {
+    const sign = entry.amount > 0 ? '+' : '';
+    const lostCoins = entry.amount < 0 ? 'minus' : '';
+    html += `<li class="${lostCoins}">${entry.reason}<b class="px">${sign}${entry.amount}</b></li>`;
+  });
+  el('feed').innerHTML = html;
+}
+
+function renderMilestones() {
+  let html = '';
+
+  MILESTONES.forEach(function (m) {
+    let state;
+    if (hoursFree() < m.h) state = 'locked';
+    else if (game.claimed.includes(m.h)) state = 'claimed';
+    else state = 'green';
+
+    let bottom;
+    if (state === 'green') bottom = `<button onclick="claim(${m.h}, ${m.reward})">CLAIM</button>`;
+    else if (state === 'locked') bottom = '<b class="px">🔒 LOCKED</b>';
+    else bottom = '<b class="px">CLAIMED</b>';
+
+    html += `
+      <div class="card ${state}">
+        <span class="badge"></span>
+        <b class="px">${m.h} HRS</b>
+        <span>${milestoneLabel(m.h)}</span>
+        <span class="px gold">${m.reward} QC</span>
+        ${bottom}
+      </div>`;
+  });
+
+  el('milestoneGrid').innerHTML = html;
+}
+
+function renderStore() {
+  let html = '';
+
+  ITEMS.forEach(function (item) {
+    const owned = game.owned.includes(item.id);
+
+    let button;
+    if (!owned) {
+      const tooPoor = game.coins < item.price ? 'disabled' : '';
+      button = `<button onclick="buy('${item.id}')" ${tooPoor}>BUY</button>`;
+    } else if (item.color && game.skin !== item.id) {
+      button = `<button onclick="equip('${item.id}')">EQUIP</button>`;
+    } else {
+      button = `<button disabled>${item.color ? 'EQUIPPED' : 'OWNED'}</button>`;
+    }
+
+    let badge = '<span class="badge"></span>';
+    if (item.color) {
+      badge = `<span class="badge" style="background:${item.color};border-radius:50%;border:4px solid #fff;width:80px;height:80px"></span>`;
+    }
+
+    html += `
+      <div class="card">
+        ${badge}
+        <b class="px">${item.name}</b>
+        <span class="px gold">${owned ? '✔ OWNED' : item.price + ' QC'}</span>
+        ${button}
+      </div>`;
+  });
+
+  el('storeGrid').innerHTML = html;
+}
+
+
+const RING_LENGTH = 553;
+let milestonesReached = -1;
+
+// Adds a 0 in front of single digits: 5 -> "05"
+function twoDigits(n) {
+  return String(n).padStart(2, '0');
+}
+
+// Runs every second: updates the clock, fills the ring toward the next milestone,
+// and hands out new quests when a milestone is reached
 function tick() {
-  const secs = S.start ? Math.floor((Date.now() - S.start) / 1000) : 0;
-  const pad = n => String(n).padStart(2, '0');
-  $('days').textContent = Math.floor(secs / 86400) + 'd';
-  $('clock').textContent = pad(Math.floor(secs % 86400 / 3600)) + ':' + pad(Math.floor(secs % 3600 / 60)) + ':' + pad(secs % 60);
-  $('startBtn').style.display = S.start ? 'none' : 'block';
+  let seconds = 0;
+  if (game.start) {
+    seconds = Math.floor((Date.now() - game.start) / 1000);
+  }
 
-  // Fill the ring toward the next milestone
-  const h = hours(), next = MILESTONES.find(m => m.h > h), prev = [...MILESTONES].reverse().find(m => m.h <= h);
-  const progress = !S.start ? 0 : next ? (h - (prev ? prev.h : 0)) / (next.h - (prev ? prev.h : 0)) : 1;
-  $('next').textContent = !S.start ? 'PRESS START TO BEGIN' : next ? 'NEXT MILESTONE: ' + next.h + ' HRS' : 'ALL MILESTONES REACHED!';
-  $('ring').style.strokeDashoffset = 553 * (1 - progress);
+  const days = Math.floor(seconds / 86400);
+  const hrs = Math.floor((seconds % 86400) / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
 
-  // A new milestone was reached: hand out quests and redraw
-  const count = MILESTONES.filter(m => m.h <= h).length;
-  if (count !== reached) {
-    if (reached !== -1 && count > reached) toast('NEW MILESTONE UNLOCKED!');
-    reached = count;
+  el('days').textContent = days + 'd';
+  el('clock').textContent = twoDigits(hrs) + ':' + twoDigits(mins) + ':' + twoDigits(secs);
+  el('startBtn').style.display = game.start ? 'none' : 'block';
+
+  const h = hoursFree();
+  const next = MILESTONES.find(function (m) { return m.h > h; });
+  const passed = MILESTONES.filter(function (m) { return m.h <= h; });
+  const lastHit = passed.length > 0 ? passed[passed.length - 1].h : 0;
+
+  let progress;
+  if (!game.start) progress = 0;
+  else if (next) progress = (h - lastHit) / (next.h - lastHit);
+  else progress = 1;
+
+  if (!game.start) el('next').textContent = 'PRESS START TO BEGIN';
+  else if (next) el('next').textContent = 'NEXT MILESTONE: ' + next.h + ' HRS';
+  else el('next').textContent = 'ALL MILESTONES REACHED!';
+
+  el('ring').style.strokeDashoffset = RING_LENGTH * (1 - progress);
+
+  if (passed.length !== milestonesReached) {
+    if (milestonesReached !== -1 && passed.length > milestonesReached) {
+      toast('NEW MILESTONE UNLOCKED!');
+    }
+    milestonesReached = passed.length;
     assignQuests();
     render();
   }
 }
 
-function startTimer() { S.start = Date.now(); toast('TIMER STARTED. YOU GOT THIS!'); render(); tick(); }
-function resetTimer() { S.start = null; S.claimed = []; closeModal('resetModal'); toast('TIMER RESET. PRESS START WHEN READY.'); render(); tick(); }
-function skip(h) { S.start = (S.start || Date.now()) - h * HOUR; save(); tick(); } // demo only
-
-/* ===== POP-UPS ===== */
-let breathTimer, puzzleTimer, groundTimer, gpsId = null;
-function openModal(id) { $(id).classList.add('open'); }
-function closeModal(id) {
-  $(id).classList.remove('open');
-  clearInterval(breathTimer); clearTimeout(puzzleTimer); clearTimeout(groundTimer);
-  if (gpsId !== null) navigator.geolocation.clearWatch(gpsId), gpsId = null;
+function startTimer() {
+  game.start = Date.now();
+  toast('TIMER STARTED. YOU GOT THIS!');
+  render();
+  tick();
 }
 
-/* Breathing: 4-7-8, repeats until closed */
-const PHASES = [['BREATHE IN', 4, 200], ['HOLD', 7, 200], ['BREATHE OUT', 8, 80]];
+function resetTimer() {
+  game.start = null;
+  game.claimed = [];
+  closeModal('resetModal');
+  toast('TIMER RESET. PRESS START WHEN READY.');
+  render();
+  tick();
+}
+
+// For demos only: jumps the timer forward a few hours
+function skip(hours) {
+  if (!game.start) game.start = Date.now();
+  game.start -= hours * ONE_HOUR;
+  saveGame();
+  tick();
+}
+
+
+let breathTimer;
+let puzzleTimer;
+let groundTimer;
+let gpsWatch = null;
+
+function openModal(id) {
+  el(id).classList.add('open');
+}
+
+// Closes a pop-up and stops anything still running in it
+function closeModal(id) {
+  el(id).classList.remove('open');
+
+  clearInterval(breathTimer);
+  clearTimeout(puzzleTimer);
+  clearTimeout(groundTimer);
+
+  if (gpsWatch !== null) {
+    navigator.geolocation.clearWatch(gpsWatch);
+    gpsWatch = null;
+  }
+}
+
+
+const BREATH_PHASES = [
+  { label: 'BREATHE IN',  seconds: 4, size: 200 },
+  { label: 'HOLD',        seconds: 7, size: 200 },
+  { label: 'BREATHE OUT', seconds: 8, size: 80 }
+];
+
+// Runs the 4-7-8 breathing exercise on a loop until the player closes it
 function startBreath() {
-  let phase = 0, left = 0, cycles = 0;
-  const show = () => {
-    const [label, secs, size] = PHASES[phase];
-    left = secs;
-    $('breathText').textContent = label;
-    $('breathCount').textContent = left;
-    Object.assign($('circle').style, { transitionDuration: secs + 's', width: size + 'px', height: size + 'px', margin: (240 - size) / 2 + 'px auto' });
-  };
-  $('cycles').textContent = 0;
-  Object.assign($('circle').style, { transitionDuration: '0s', width: '80px', height: '80px', margin: '80px auto' });
-  $('circle').offsetWidth; // reset the circle before animating again
-  show();
+  let phase = 0;
+  let secondsLeft = 0;
+  let cycles = 0;
+  const circle = el('circle');
+
+  // Shows the current phase and grows or shrinks the circle to match
+  function showPhase() {
+    const current = BREATH_PHASES[phase];
+    secondsLeft = current.seconds;
+
+    el('breathText').textContent = current.label;
+    el('breathCount').textContent = secondsLeft;
+
+    circle.style.transitionDuration = current.seconds + 's';
+    circle.style.width = current.size + 'px';
+    circle.style.height = current.size + 'px';
+    circle.style.margin = (240 - current.size) / 2 + 'px auto';
+  }
+
+  el('cycles').textContent = 0;
+  circle.style.transitionDuration = '0s';
+  circle.style.width = '80px';
+  circle.style.height = '80px';
+  circle.style.margin = '80px auto';
+  circle.offsetWidth; // forces the browser to apply the reset before animating
+
+  showPhase();
   openModal('breathModal');
-  breathTimer = setInterval(() => {
-    if (--left > 0) return $('breathCount').textContent = left;
-    if (++phase === PHASES.length) {
+
+  breathTimer = setInterval(function () {
+    secondsLeft--;
+
+    if (secondsLeft > 0) {
+      el('breathCount').textContent = secondsLeft;
+      return;
+    }
+
+    phase++;
+    if (phase === BREATH_PHASES.length) {
       phase = 0;
-      $('cycles').textContent = ++cycles;
+      cycles++;
+      el('cycles').textContent = cycles;
       if (cycles === 1) did('breath');
     }
-    show();
+    showPhase();
   }, 1000);
 }
 
-/* Gaming: 3x3 tile-swap puzzle. The picture is drawn in code (no image copyright issues). */
-let order = [], picked = null, picture;
-function drawPicture() {
-  const c = document.createElement('canvas'), x = c.getContext('2d');
-  c.width = c.height = 300;
-  const sky = x.createLinearGradient(0, 0, 0, 240);
-  sky.addColorStop(0, '#1b1f5e'); sky.addColorStop(.55, '#9b10e6'); sky.addColorStop(1, '#f59e42');
-  const shape = (color, draw) => { x.fillStyle = color; x.beginPath(); draw(); x.fill(); };
-  shape(sky, () => x.rect(0, 0, 300, 300));
-  shape('#f5c84c', () => x.arc(205, 150, 42, 0, 7));                                  // sun
-  shape('#3a1460', () => [[0, 230], [70, 125], [140, 215], [200, 120], [300, 235], [300, 300], [0, 300]].forEach(p => x.lineTo(...p))); // mountains
-  shape('#12820a', () => x.rect(0, 235, 300, 65));                                     // grass
-  shape('#c9a26b', () => [[130, 300], [170, 300], [155, 235], [148, 235]].forEach(p => x.lineTo(...p))); // path
-  shape('#5b3a1a', () => x.rect(48, 200, 12, 50));                                     // tree trunk
-  shape('#0b5e06', () => x.arc(54, 192, 28, 0, 7));                                    // tree top
-  x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(3, 3, 294, 294);
-  return c.toDataURL();
-}
-const solved = () => order.every((piece, spot) => piece === spot);
 
+let order = [];
+let picked = null;
+let picture;
+
+// Draws the sunset puzzle picture with code and returns it as an image
+function drawPicture() {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = 300;
+  canvas.height = 300;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, 240);
+  sky.addColorStop(0, '#1b1f5e');
+  sky.addColorStop(0.55, '#9b10e6');
+  sky.addColorStop(1, '#f59e42');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 300, 300);
+
+  ctx.fillStyle = '#f5c84c';
+  ctx.beginPath();
+  ctx.arc(205, 150, 42, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawShape(ctx, '#3a1460', [[0, 230], [70, 125], [140, 215], [200, 120], [300, 235], [300, 300], [0, 300]]);
+
+  ctx.fillStyle = '#12820a';
+  ctx.fillRect(0, 235, 300, 65);
+
+  drawShape(ctx, '#c9a26b', [[130, 300], [170, 300], [155, 235], [148, 235]]);
+
+  ctx.fillStyle = '#5b3a1a';
+  ctx.fillRect(48, 200, 12, 50);
+  ctx.fillStyle = '#0b5e06';
+  ctx.beginPath();
+  ctx.arc(54, 192, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 294, 294);
+
+  return canvas.toDataURL();
+}
+
+// Fills in a shape by connecting a list of [x, y] points
+function drawShape(ctx, color, points) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  points.forEach(function (p) {
+    ctx.lineTo(p[0], p[1]);
+  });
+  ctx.fill();
+}
+
+// Solved when every piece is back in its own spot
+function isSolved() {
+  return order.every(function (piece, spot) {
+    return piece === spot;
+  });
+}
+
+// Shuffles the pieces (never already solved) and opens the puzzle
 function startPuzzle() {
-  picture = picture || drawPicture();
-  do order = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - .5); while (solved());
+  if (!picture) picture = drawPicture();
+
+  do {
+    order = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(function () { return Math.random() - 0.5; });
+  } while (isSolved());
+
   picked = null;
-  $('puzzleMsg').textContent = '';
+  el('puzzleMsg').textContent = '';
   drawPuzzle();
   openModal('puzzleModal');
 }
 
+// Draws each tile showing its slice of the picture
 function drawPuzzle() {
-  $('puzzle').innerHTML = order.map((piece, spot) =>
-    `<div class="${spot === picked ? 'sel' : ''}" onclick="tapTile(${spot})" style="background-image:url(${picture});background-position:${piece % 3 * 50}% ${Math.floor(piece / 3) * 50}%"></div>`).join('');
+  let html = '';
+
+  order.forEach(function (piece, spot) {
+    const col = piece % 3;
+    const row = Math.floor(piece / 3);
+    const selected = spot === picked ? 'sel' : '';
+
+    html += `<div class="${selected}" onclick="tapTile(${spot})"
+      style="background-image:url(${picture});background-position:${col * 50}% ${row * 50}%"></div>`;
+  });
+
+  el('puzzle').innerHTML = html;
 }
 
+// First tap selects a tile, second tap swaps the two
 function tapTile(spot) {
-  if (solved()) return;
-  if (picked === null) picked = spot;
-  else { [order[picked], order[spot]] = [order[spot], order[picked]]; picked = null; }
+  if (isSolved()) return;
+
+  if (picked === null) {
+    picked = spot;
+  } else {
+    const temp = order[picked];
+    order[picked] = order[spot];
+    order[spot] = temp;
+    picked = null;
+  }
+
   drawPuzzle();
-  if (solved()) {
-    $('puzzleMsg').textContent = 'SOLVED! NICE WORK!';
+
+  if (isSolved()) {
+    el('puzzleMsg').textContent = 'SOLVED! NICE WORK!';
     did('gaming');
-    puzzleTimer = setTimeout(() => closeModal('puzzleModal'), 1800);
+    puzzleTimer = setTimeout(function () {
+      closeModal('puzzleModal');
+    }, 1800);
   }
 }
 
-/* Move: walking tips + GPS (works on localhost/https). 10 coins per 0.2 km. */
-let km = 0, paid = 0, lastSpot = null;
-function startMove() { km = paid = 0; lastSpot = null; addKm(0); $('gpsBtn').disabled = false; did('move'); openModal('moveModal'); }
 
-function addKm(d) {
-  km += d;
-  $('km').textContent = km.toFixed(2) + ' km';
-  while (paid < Math.floor(km / 0.2 + 1e-9)) { paid++; changeCoins(10, 'Walked 0.2 km'); }
+const EARTH_RADIUS_KM = 6371;
+let km = 0;
+let chunksPaid = 0;
+let lastSpot = null;
+
+// Opens the walking helper and resets the distance
+function startMove() {
+  km = 0;
+  chunksPaid = 0;
+  lastSpot = null;
+  addKm(0);
+  el('gpsBtn').disabled = false;
+  did('move');
+  openModal('moveModal');
 }
 
+// Adds walked distance and pays 10 coins for every 0.2 km
+function addKm(distance) {
+  km += distance;
+  el('km').textContent = km.toFixed(2) + ' km';
+
+  const chunksWalked = Math.floor(km / 0.2 + 0.000001); // tiny extra fixes rounding like 2.9999...
+
+  while (chunksPaid < chunksWalked) {
+    chunksPaid++;
+    changeCoins(10, 'Walked 0.2 km');
+  }
+}
+
+function toRadians(degrees) {
+  return degrees * Math.PI / 180;
+}
+
+// Distance in km between two GPS points (Haversine formula)
+function distanceKm(lat1, lon1, lat2, lon2) {
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
+}
+
+// Starts tracking the player's location (only works on localhost or https)
 function startGPS() {
-  if (!navigator.geolocation) return $('gpsStatus').textContent = 'GPS is not supported here.';
-  $('gpsBtn').disabled = true;
-  $('gpsStatus').textContent = 'Looking for GPS signal...';
-  gpsId = navigator.geolocation.watchPosition(pos => {
-    const { latitude: lat, longitude: lon, accuracy } = pos.coords;
-    if (accuracy > 50) return; // ignore fuzzy readings
-    if (lastSpot) {             // distance between two points (Haversine formula)
-      const r = d => d * Math.PI / 180, dLat = r(lat - lastSpot.lat), dLon = r(lon - lastSpot.lon);
-      const a = Math.sin(dLat / 2) ** 2 + Math.cos(r(lat)) * Math.cos(r(lastSpot.lat)) * Math.sin(dLon / 2) ** 2;
-      const step = 12742 * Math.asin(Math.sqrt(a));
-      if (step > 0.005) addKm(step); // skip GPS jitter under 5 m
-    }
-    lastSpot = { lat, lon };
-    $('gpsStatus').textContent = 'Tracking your walk. Keep going!';
-  }, () => { $('gpsStatus').textContent = 'Could not get your location.'; $('gpsBtn').disabled = false; }, { enableHighAccuracy: true });
+  if (!navigator.geolocation) {
+    el('gpsStatus').textContent = 'GPS is not supported here.';
+    return;
+  }
+
+  el('gpsBtn').disabled = true;
+  el('gpsStatus').textContent = 'Looking for GPS signal...';
+
+  gpsWatch = navigator.geolocation.watchPosition(onPosition, onGpsError, { enableHighAccuracy: true });
 }
 
-/* Grounding: 5 things for each sense */
+// Adds the distance from each new GPS reading.
+// Skips readings off by more than 50 m and jumps under 5 m (GPS wobble).
+function onPosition(pos) {
+  const lat = pos.coords.latitude;
+  const lon = pos.coords.longitude;
+
+  if (pos.coords.accuracy > 50) return;
+
+  if (lastSpot) {
+    const step = distanceKm(lastSpot.lat, lastSpot.lon, lat, lon);
+    if (step > 0.005) addKm(step);
+  }
+
+  lastSpot = { lat: lat, lon: lon };
+  el('gpsStatus').textContent = 'Tracking your walk. Keep going!';
+}
+
+function onGpsError() {
+  el('gpsStatus').textContent = 'Could not get your location.';
+  el('gpsBtn').disabled = false;
+}
+
+
 const SENSES = ['SEE', 'HEAR', 'FEEL', 'SMELL', 'TASTE'];
+
+// Walks through the 5 senses. Tapping all 5 dots moves to the next sense.
 function startGrounding(step = 0) {
-  if (step === SENSES.length) { did('grounding'); closeModal('groundModal'); return toast('GROUNDING COMPLETE. WELL DONE!'); }
-  $('groundStep').textContent = `Step ${step + 1}/5: Name 5 things you can ${SENSES[step]}`;
-  $('dots').innerHTML = [1, 2, 3, 4, 5].map(n => `<button class="dot">${n}</button>`).join('');
-  $('dots').querySelectorAll('.dot').forEach(dot => dot.onclick = () => {
-    dot.classList.add('on');
-    if ($('dots').querySelectorAll('.on').length === 5) groundTimer = setTimeout(() => startGrounding(step + 1), 600);
+  if (step === SENSES.length) {
+    did('grounding');
+    closeModal('groundModal');
+    toast('GROUNDING COMPLETE. WELL DONE!');
+    return;
+  }
+
+  el('groundStep').textContent = `Step ${step + 1}/5: Name 5 things you can ${SENSES[step]}`;
+
+  let html = '';
+  for (let n = 1; n <= 5; n++) {
+    html += `<button class="dot">${n}</button>`;
+  }
+  el('dots').innerHTML = html;
+
+  el('dots').querySelectorAll('.dot').forEach(function (dot) {
+    dot.onclick = function () {
+      dot.classList.add('on');
+
+      const tapped = el('dots').querySelectorAll('.on').length;
+      if (tapped === 5) {
+        groundTimer = setTimeout(function () {
+          startGrounding(step + 1);
+        }, 600);
+      }
+    };
   });
+
   openModal('groundModal');
 }
 
-/* ===== START THE APP ===== */
+
 showPage('home');
 tick();
 setInterval(tick, 1000);
